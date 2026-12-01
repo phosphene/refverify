@@ -1,0 +1,39 @@
+name: Notify Package Hub
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  dispatch:
+    name: Dispatch Upstream Package Update to Hub
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate GitHub App Token for Organization Hub
+        id: app-token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.PHOSPHENE_APP_ID }}
+          private-key: ${{ secrets.PHOSPHENE_APP_PRIVATE_KEY }}
+          owner: phosphene
+
+      - name: Send repository_dispatch to phosphene-py-packages
+        run: |
+          curl -s -X POST \
+            -H "Authorization: Bearer ${{ steps.app-token.outputs.token }}" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/phosphene/phosphene-py-packages/dispatches \
+            -d '{
+              "event_type": "package-updated",
+              "client_payload": {
+                "package": "phosphene-refverify",
+                "repo": "${{ github.repository }}",
+                "ref": "${{ github.ref_name }}",
+                "source_path": "."
+              }
+            }'
+          echo "Dispatched package-updated event for phosphene-refverify@${{ github.ref_name }} to phosphene-py-packages"
